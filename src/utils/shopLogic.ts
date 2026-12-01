@@ -1102,7 +1102,7 @@ export interface CreateBillPayload {
 /**
  * Executes an atomic bill creation transaction:
  * 1. Validates items, stock availability (unless ignoreStockCount is true), per-part percentage discounts (discountPercent), and optional updated single item price
- * 2. Deducts stock quantities from parts (and updates part.price if edited at checkout)
+ * 2. Deducts stock quantities from parts (checkout price overrides stay on the bill only)
  * 3. Creates the Bill record (marking partSet so original parts display "(org)")
  * 4. Creates or updates a PendingDue record if dueAmount > 0
  * 5. Records an immutable AuditLog entry
@@ -1146,13 +1146,6 @@ export function executeAtomicBillTransaction(
     const effectiveUnitPrice = Math.max(1, Math.floor(requestedUnitPrice));
 
     part.stockQty = Math.max(0, part.stockQty - reqItem.quantity);
-    if (
-      reqItem.unitPrice !== undefined &&
-      Number(reqItem.unitPrice) > 0 &&
-      Number(reqItem.unitPrice) !== part.price
-    ) {
-      part.price = effectiveUnitPrice;
-    }
     part.updatedAt = nowIso;
 
     const grossLine = effectiveUnitPrice * reqItem.quantity;

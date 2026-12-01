@@ -17,6 +17,14 @@
     font-family: var(--font-display);
   }
 
+  input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]),
+  select,
+  textarea {
+    border-width: 2px !important;
+    border-style: solid !important;
+    border-color: #000000 !important;
+  }
+
   .font-mono, .tabular-nums {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;

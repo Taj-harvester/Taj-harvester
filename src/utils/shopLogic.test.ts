@@ -195,7 +195,7 @@ test('calculateBillTotals and executeAtomicBillTransaction support per-part perc
   const updatedPartOthers = nextState.parts.find((p) => p.id === partOthers.id)!;
   assert.equal(updatedPartA.stockQty, initialStockA - 2);
   assert.equal(updatedPartB.stockQty, initialStockB - 1);
-  assert.equal(updatedPartB.price, editedPriceB);
+  assert.equal(updatedPartB.price, partB.price);
   assert.equal(updatedPartOthers.stockQty, initialStockOthers - 3);
 
   assert.equal(createdBill.items.length, 3);
