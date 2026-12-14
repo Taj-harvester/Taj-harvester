@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * TAJ HARVESTER — POS CUSTOMER BILLING VIEW (src/components/BillingView.tsx)
+ * Taj Enterprise — POS CUSTOMER BILLING VIEW (src/components/BillingView.tsx)
  * ============================================================================
  * Features:
  * - Fast Spare Parts search and "+" add to bill

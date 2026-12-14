@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * TAJ HARVESTER — PENDING CUSTOMER DUES VIEW (src/components/PendingDuesView.tsx)
+ * Taj Enterprise — PENDING CUSTOMER DUES VIEW (src/components/PendingDuesView.tsx)
  * ============================================================================
  * Clean, strictly aligned customer credit ledger:
  * - No cluttered invoice list on cards
@@ -31,7 +31,7 @@ import {
   normalizeCustomerNameForDupCheck,
   parseDuesFromXlsxBuffer,
 } from '../utils/shopLogic';
-import { triggerBrowserPrint } from './PrintableModals';
+import { PrintOnlyPortal, triggerBrowserPrint } from './PrintableModals';
 import { Badge, Button, Card, Dialog, Input, Select } from './ui/primitives';
 
 interface PendingDuesViewProps {
@@ -194,7 +194,7 @@ export const PendingDuesView: React.FC<PendingDuesViewProps> = ({
   const handleOpenAndPrintDatasheet = () => {
     setIsPrintDatasheetOpen(true);
     window.setTimeout(() => {
-      triggerBrowserPrint('Taj Harvester — Pending Dues Datasheet');
+      triggerBrowserPrint('Taj Enterprise — Pending Dues Datasheet');
     }, 150);
   };
 
@@ -267,8 +267,14 @@ export const PendingDuesView: React.FC<PendingDuesViewProps> = ({
     }
   };
 
-  const renderDueDatasheetTable = () => (
-    <div className="print-invoice-sheet bg-white border border-slate-300 rounded-xl p-5 sm:p-6 print:p-6 space-y-4 text-slate-900">
+  const renderDueDatasheetTable = (forPrint = false) => (
+    <div
+      className={
+        forPrint
+          ? 'print-due-datasheet space-y-4 text-slate-900'
+          : 'print-invoice-sheet bg-white border border-slate-300 rounded-xl p-5 sm:p-6 print:p-6 space-y-4 text-slate-900'
+      }
+    >
       <div className="flex flex-row items-start justify-between gap-4 pb-3 border-b-2 border-slate-800">
         <div>
           <h3 className="text-xl font-bold tracking-tight text-slate-900 font-display uppercase">
@@ -756,7 +762,7 @@ export const PendingDuesView: React.FC<PendingDuesViewProps> = ({
             </Button>
             <Button
               variant="amber"
-              onClick={() => triggerBrowserPrint('Taj Harvester — Pending Dues Datasheet')}
+              onClick={() => triggerBrowserPrint('Taj Enterprise — Pending Dues Datasheet')}
             >
               <Printer className="w-4 h-4" />
               Print Due Datasheet
@@ -766,9 +772,11 @@ export const PendingDuesView: React.FC<PendingDuesViewProps> = ({
       </Dialog>
 
       {isPrintDatasheetOpen && (
-        <div className="print-only-root" aria-hidden="true">
-          {renderDueDatasheetTable()}
-        </div>
+        <PrintOnlyPortal>
+          <div className="print-only-root" aria-hidden="true">
+            {renderDueDatasheetTable(true)}
+          </div>
+        </PrintOnlyPortal>
       )}
 
       {/* Record Payment Dialog (Cash & UPI only) */}

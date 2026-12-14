@@ -1,21 +1,22 @@
 /**
  * ============================================================================
- * TAJ HARVESTER — MULTI-PAGE PRINTABLE BILLS, DEALER ORDERS & SIGN-IN PAGE
+ * Taj Enterprise — MULTI-PAGE PRINTABLE BILLS, DEALER ORDERS & SIGN-IN PAGE
  * ============================================================================
  * 1. PrintableInvoiceModal & PrintableBillPages:
- *    - Shop Header: TAJ HARVESTER, Address: Jayer, Pandua, Hooghly, Ph: 7872339053/8337803644
+ *    - Shop Header: Taj Enterprise, Address: Jayer, Pandua, Hooghly, Ph: 7872339053/8337803644
  *    - Displays "(org)" on every Original part (Kubota, Yanmar, GM)
  *    - Displays Customer Name, Phone, and Address
  *    - Measures wrapped item rows and paginates each A4 page by available space
  *      while keeping identical layout & branding on every page
  *    - Automatically triggers browser print settings (window.print()) on Print click
  * 2. DealerOrderPdfModal:
- *    - Clean printable / downloadable Dealer Order list with Taj Harvester branding
+ *    - Clean printable / downloadable Dealer Order list with Taj Enterprise branding
  * 3. CustomSignInPage & DeveloperSignatureBox:
  *    - Owner & Staff Sign-In + Developer Signature for Sk Nasim Ali on every page
  */
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   CheckCircle2,
   Download,
@@ -33,9 +34,14 @@ import {
 } from '../utils/shopLogic';
 import { Button, Dialog, Input } from './ui/primitives';
 
+export const PrintOnlyPortal: React.FC<{ children: React.ReactNode }> = ({
+  children,
+}) =>
+  typeof document === 'undefined' ? null : createPortal(children, document.body);
+
 export function triggerBrowserPrint(docTitle?: string): void {
   if (typeof window === 'undefined') return;
-  const cleanTitle = docTitle ? `${docTitle} — Taj Harvester` : 'Taj Harvester — Print Document';
+  const cleanTitle = docTitle ? `${docTitle} — Taj Enterprise` : 'Taj Enterprise — Print Document';
   (window as unknown as Record<string, unknown>).__lastPrintTriggered = cleanTitle;
 
   if (/HeadlessChrome/i.test(window.navigator.userAgent)) {
@@ -888,7 +894,7 @@ export const CustomSignInPage: React.FC<CustomSignInPageProps> = ({
       <div className="w-full max-w-md bg-white border border-slate-200 rounded-xl p-6 sm:p-8 space-y-6">
         <div className="border-b border-slate-200 pb-4">
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight font-display">
-            {mode === 'LOGIN' ? 'Taj Harvester Sign In' : 'Owner Password Recovery'}
+            {mode === 'LOGIN' ? 'Taj Enterprise Sign In' : 'Owner Password Recovery'}
           </h1>
           <p className="text-xs text-slate-600 mt-1">
             {mode === 'LOGIN'

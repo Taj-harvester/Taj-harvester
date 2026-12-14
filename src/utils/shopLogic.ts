@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * TAJ HARVESTER — CORE BUSINESS LOGIC & INVENTORY ENGINE
+ * Taj Enterprise — CORE BUSINESS LOGIC & INVENTORY ENGINE
  * ============================================================================
  * Pure, unit-tested business functions for:
  * 1. 6 Database Sets ('kubota', 'yanmar', 'gm', 'local', 'bearings', 'others') & (org) label formatting
@@ -29,7 +29,7 @@ import type {
 } from '../types/shop.ts';
 
 export const TAJ_HARVESTER_SHOP_INFO = {
-  name: 'TAJ HARVESTER',
+  name: 'Taj Enterprise',
   address: 'Jayer, Pandua, Hooghly',
   phone: '7872339053 / 8337803644',
   gstin: '19BBKPM0354H1ZK',
@@ -537,7 +537,7 @@ export function getDefaultOwnerAccount(): OwnerAccount {
   return {
     username: envUser.trim() || 'owner',
     password: envPass.trim(),
-    fullName: 'Taj Harvester Owner',
+    fullName: 'Taj Enterprise Owner',
     email: envEmail.trim() || 'owner@example.invalid',
     updatedAt: '2026-10-18T08:00:00.000Z',
   };
@@ -1347,8 +1347,15 @@ export function recordDuePayment(
   targetDue.balanceDue -= cleanAmount;
   targetDue.status = targetDue.balanceDue === 0 ? 'SETTLED' : 'ACTIVE_DUE';
   targetDue.lastUpdated = nowIso;
+  const paymentIdPrefix = `pay-${Date.now()}`;
+  let paymentId = paymentIdPrefix;
+  let duplicateIdSuffix = 1;
+  while (targetDue.payments.some((payment) => payment.id === paymentId)) {
+    paymentId = `${paymentIdPrefix}-${duplicateIdSuffix}`;
+    duplicateIdSuffix += 1;
+  }
   targetDue.payments.unshift({
-    id: `pay-${Date.now()}`,
+    id: paymentId,
     amount: cleanAmount,
     paymentMode: safeMode,
     note: note.trim() || 'Payment received against pending balance',
@@ -1377,6 +1384,139 @@ export function recordDuePayment(
     action: 'DUE_PAYMENT_RECEIVED',
     actor: recordedBy,
     summary: `Received ₹${cleanAmount.toLocaleString('en-IN')} (${safeMode}) from ${targetDue.customerName}. Remaining due: ₹${targetDue.balanceDue.toLocaleString('en-IN')}`,
+    referenceId: targetDue.id,
+  };
+
+  return {
+    nextState: {
+      ...state,
+      bills: billsClone,
+      dues: duesClone,
+      auditLogs: [auditEntry, ...state.auditLogs],
+    },
+    updatedDue: targetDue,
+  };
+}
+
+export function deleteDuePayment(
+  state: ShopState,
+  dueId: string,
+  paymentId: string,
+  deletedBy: string,
+  nowIso = new Date().toISOString()
+): { nextState: ShopState; updatedDue: PendingDue } {
+  const duesClone = state.dues.map((due) => ({
+    ...due,
+    billIds: [...due.billIds],
+    invoiceNumbers: [...due.invoiceNumbers],
+    payments: [...due.payments],
+  }));
+  const targetDue = duesClone.find((due) => due.id === dueId);
+  if (!targetDue) {
+    throw new Error('Pending due record not found.');
+  }
+
+  const paymentIndex = targetDue.payments.findIndex((payment) => payment.id === paymentId);
+  const payment = targetDue.payments[paymentIndex];
+  if (!payment) {
+    throw new Error('Payment record not found.');
+  }
+  if (targetDue.payments.filter((entry) => entry.id === paymentId).length !== 1) {
+    throw new Error('Duplicate payment IDs found; cannot safely delete this payment.');
+  }
+  if (payment.billId || !payment.id.startsWith('pay-')) {
+    throw new Error('Only manually recorded due payments can be deleted.');
+  }
+  if (targetDue.totalPaid < payment.amount) {
+    throw new Error('Payment history does not match the customer balance; cannot safely delete this payment.');
+  }
+
+  const billsClone = state.bills.map((bill) => ({ ...bill }));
+  const customerBills = targetDue.billIds
+    .map((billId) => billsClone.find((bill) => bill.id === billId))
+    .filter((bill): bill is Bill => Boolean(bill));
+
+  if (customerBills.length !== targetDue.billIds.length) {
+    throw new Error('A linked bill is missing; cannot safely delete this payment.');
+  }
+
+  if (customerBills.length > 0) {
+    const initialPaidByBill = new Map<string, number>();
+    for (const bill of customerBills) {
+      initialPaidByBill.set(
+        bill.id,
+        targetDue.payments
+          .filter((entry) => entry.billId === bill.id)
+          .reduce((sum, entry) => sum + entry.amount, 0)
+      );
+    }
+
+    const paymentsToAllocate = targetDue.payments
+      .filter((entry) => !entry.billId)
+      .map((entry, index) => ({ entry, index }))
+      .sort((a, b) => {
+        const byDate = a.entry.recordedAt.localeCompare(b.entry.recordedAt);
+        return byDate || b.index - a.index;
+      });
+
+    const computedPaidByBill = new Map(initialPaidByBill);
+    for (const { entry } of paymentsToAllocate) {
+      let remaining = entry.amount;
+      for (const bill of customerBills) {
+        const paid = computedPaidByBill.get(bill.id) || 0;
+        const allocation = Math.min(Math.max(0, bill.netTotal - paid), remaining);
+        computedPaidByBill.set(bill.id, paid + allocation);
+        remaining -= allocation;
+        if (remaining === 0) break;
+      }
+      if (remaining > 0) {
+        throw new Error(
+          'Payment history does not match the linked bills; cannot safely delete this payment.'
+        );
+      }
+    }
+
+    if (
+      customerBills.some(
+        (bill) => computedPaidByBill.get(bill.id) !== bill.paidAmount
+      )
+    ) {
+      throw new Error(
+        'Payment history does not match the linked bills; cannot safely delete this payment.'
+      );
+    }
+
+    for (const bill of customerBills) {
+      bill.paidAmount = initialPaidByBill.get(bill.id) || 0;
+      bill.dueAmount = bill.netTotal - bill.paidAmount;
+      bill.paymentStatus = bill.dueAmount === 0 ? 'PAID' : 'PARTIAL_DUE';
+    }
+    for (const { entry } of paymentsToAllocate) {
+      if (entry.id === paymentId) continue;
+      let remaining = entry.amount;
+      for (const bill of customerBills) {
+        const allocation = Math.min(bill.dueAmount, remaining);
+        bill.paidAmount += allocation;
+        bill.dueAmount -= allocation;
+        bill.paymentStatus = bill.dueAmount === 0 ? 'PAID' : 'PARTIAL_DUE';
+        remaining -= allocation;
+        if (remaining === 0) break;
+      }
+    }
+  }
+
+  targetDue.payments.splice(paymentIndex, 1);
+  targetDue.totalPaid -= payment.amount;
+  targetDue.balanceDue += payment.amount;
+  targetDue.status = targetDue.balanceDue === 0 ? 'SETTLED' : 'ACTIVE_DUE';
+  targetDue.lastUpdated = nowIso;
+
+  const auditEntry: AuditLogEntry = {
+    id: `audit-delete-${paymentId}-${Date.now()}`,
+    timestamp: nowIso,
+    action: 'DUE_PAYMENT_DELETED',
+    actor: deletedBy,
+    summary: `Deleted recorded payment of ₹${payment.amount.toLocaleString('en-IN')} for ${targetDue.customerName}.`,
     referenceId: targetDue.id,
   };
 
@@ -1566,7 +1706,7 @@ function detectBannerPartSet(bannerText: string, sheetName = ''): PartSet | unde
 /**
  * Extracts normalized spare part rows from a 2D array of spreadsheet cells (AoA).
  * Supports both:
- * 1. The user's shop Excel sheets (TAJ HARVESTER, YANMAR ORGINAL, KUBOTA ORIGINAL, GAM)
+ * 1. The user's shop Excel sheets (Taj Enterprise, YANMAR ORGINAL, KUBOTA ORIGINAL, GAM)
  *    with banner rows, merged/empty intermediate columns, PART NO / DESCRIPTION / SELLING RATE / RATE / POSITION / POS,
  *    setting Count = 0, "--" when DESCRIPTION is missing, and ignoring SL NO / OPENING QTY / QTY / MATERIALS IN/OUT/BALANCE.
  * 2. Standard 5-column backup sheets (Part Number, Part Name, Rack No, Count, Selling Price).

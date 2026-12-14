@@ -1,7 +1,7 @@
-# Taj Harvester
+# Taj Enterprise
 
 Inventory, POS billing, dealer orders, pending dues, and Excel backup management
-for Taj Harvester spare parts.
+for Taj Enterprise spare parts.
 
 ## Local development
 

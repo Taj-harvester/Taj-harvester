@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * TAJ HARVESTER — STAFF CREDENTIALS MANAGEMENT API ROUTE (Owner Only)
+ * Taj Enterprise — STAFF CREDENTIALS MANAGEMENT API ROUTE (Owner Only)
  * ============================================================================
  * Allows the Shop Owner to add, update, or remove Staff accounts.
  * Staff accounts do not have self-service sign-up or forgot-password;

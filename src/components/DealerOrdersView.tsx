@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * TAJ HARVESTER — DEALER ORDER LIST VIEW (src/components/DealerOrdersView.tsx)
+ * Taj Enterprise — DEALER ORDER LIST VIEW (src/components/DealerOrdersView.tsx)
  * ============================================================================
  * Simple Custom Dealer Name & Parts List generator without preset supplier clutter.
  */

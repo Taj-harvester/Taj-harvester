@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * TAJ HARVESTER — STAFF & OWNER AUTHENTICATION MANAGEMENT (Owner Only)
+ * Taj Enterprise — STAFF & OWNER AUTHENTICATION MANAGEMENT (Owner Only)
  * ============================================================================
  * Allows the Shop Owner to:
  * 1. Add new Staff login accounts (User ID & Password)

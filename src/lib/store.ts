@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * TAJ HARVESTER — ATOMIC MULTI-USER SERVER STORE (src/lib/store.ts)
+ * Taj Enterprise — ATOMIC MULTI-USER SERVER STORE (src/lib/store.ts)
  * ============================================================================
  * Maintains the single source-of-truth ShopState across all Owner and Staff
  * sessions and API route workers.

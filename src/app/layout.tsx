@@ -2,11 +2,11 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Taj Harvester — Spare Parts & Billing ERP',
-  description: 'Production inventory, POS billing, dealer order PDF generator, pending dues ledger, and Excel backup system for Taj Harvester tractor and harvester spare parts.',
+  title: 'Taj Enterprise — Spare Parts & Billing ERP',
+  description: 'Production inventory, POS billing, dealer order PDF generator, pending dues ledger, and Excel backup system for Taj Enterprise tractor and harvester spare parts.',
   openGraph: {
-    title: 'Taj Harvester — Spare Parts & Billing ERP',
-    description: 'Production inventory, POS billing, dealer order PDF generator, pending dues ledger, and Excel backup system for Taj Harvester tractor and harvester spare parts.',
+    title: 'Taj Enterprise — Spare Parts & Billing ERP',
+    description: 'Production inventory, POS billing, dealer order PDF generator, pending dues ledger, and Excel backup system for Taj Enterprise tractor and harvester spare parts.',
     type: 'website',
   },
   twitter: {

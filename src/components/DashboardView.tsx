@@ -71,7 +71,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-6 border-b border-slate-200">
         <div>
           <p className="text-xs font-medium text-slate-500">
-            Taj Harvester · Tractor & Combine Spare Parts Operations
+            Taj Enterprise · Tractor & Combine Spare Parts Operations
           </p>
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight mt-1">
             Shop Operations Overview

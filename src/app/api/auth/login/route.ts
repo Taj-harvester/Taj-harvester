@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * TAJ HARVESTER — AUTH LOGIN API ROUTE (src/app/api/auth/login/route.ts)
+ * Taj Enterprise — AUTH LOGIN API ROUTE (src/app/api/auth/login/route.ts)
  * ============================================================================
  * Verifies login strictly against:
  * 1. Owner credentials (initialized from .env OWNER_USER_ID & OWNER_PASSWORD, updatable by Owner)

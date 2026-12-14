@@ -2,7 +2,7 @@
 
 /**
  * ============================================================================
- * TAJ HARVESTER — MAIN NEXT.JS APPLICATION SHELL (src/App.tsx)
+ * Taj Enterprise — MAIN NEXT.JS APPLICATION SHELL (src/App.tsx)
  * ============================================================================
  * Handles:
  * - Instant, glitch-free URL navigation across all routes (/dashboard, /inventory,
@@ -69,6 +69,7 @@ import {
   DealerOrderPdfModal,
   PrintableBillPages,
   PrintableInvoiceModal,
+  PrintOnlyPortal,
 } from './components/PrintableModals';
 
 function toBlobArrayBuffer(bytes: Uint8Array): ArrayBuffer {
@@ -122,7 +123,7 @@ function resolveTabFromPathname(pathname: string | null, fallback: ActiveTab): A
 const DEFAULT_OWNER: ShopUser = {
   id: 'usr-owner-01',
   username: 'tajharvester000',
-  fullName: 'Taj Harvester Owner',
+  fullName: 'Taj Enterprise Owner',
   email: 'tajharvester000@gmail.com',
   role: 'OWNER',
   clerkUserId: 'tajharvester000@gmail.com',
@@ -889,6 +890,24 @@ export default function App({ initialTab = 'dashboard' }: { initialTab?: ActiveT
     }
   };
 
+  const handleDeleteDuePayment = async (dueId: string, paymentId: string) => {
+    beginAsyncLoading();
+    try {
+      const res = await fetch(
+        `/api/dues/${encodeURIComponent(dueId)}/payments/${encodeURIComponent(paymentId)}?actor=${encodeURIComponent(currentUser.username)}`,
+        { method: 'DELETE' }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        await syncFromServer(false);
+        throw new Error(data.error || 'Could not delete the payment record.');
+      }
+      notifyOtherSessions(data.state);
+    } finally {
+      endAsyncLoading();
+    }
+  };
+
   // Import Customer Dues from Excel (.xlsx)
   const handleImportDues = async (
     records: Omit<PendingDue, 'id'>[],
@@ -1105,7 +1124,7 @@ export default function App({ initialTab = 'dashboard' }: { initialTab?: ActiveT
     >
       <div className="flex items-center gap-2.5 pl-4 pr-4 py-2.5 bg-slate-900 text-white text-xs font-semibold rounded-l-xl shadow-lg border border-r-0 border-amber-500/50">
         <span className="w-3.5 h-3.5 rounded-full border-2 border-amber-400 border-t-transparent animate-spin shrink-0" />
-        <span>Loading Taj Harvester...</span>
+        <span>Loading Taj Enterprise...</span>
       </div>
     </div>
   );
@@ -1143,7 +1162,7 @@ export default function App({ initialTab = 'dashboard' }: { initialTab?: ActiveT
           }}
           className="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 font-display"
         >
-          Taj Harvester
+          Taj Enterprise
         </a>
 
         {/* Zone 2: 4–5 clean single-line text navigation links */}
@@ -1191,7 +1210,7 @@ export default function App({ initialTab = 'dashboard' }: { initialTab?: ActiveT
       </header>
 
       {/* Workspace Body: Left Sidebar + Main Viewport */}
-      <div className="flex-1 flex flex-row items-start no-print">
+      <div className="flex-1 flex flex-row items-start">
         {/* Sidebar Navigation (Sticky, Never Scrolls, Items + Signature Always Visible) */}
         <aside
           aria-label="Shop Modules Sidebar"
@@ -1338,6 +1357,7 @@ export default function App({ initialTab = 'dashboard' }: { initialTab?: ActiveT
                 onUpdateCustomer={handleUpdateCustomer}
                 onDeleteCustomer={handleDeleteCustomer}
                 onRecordPayment={handleRecordPayment}
+                onDeletePayment={handleDeleteDuePayment}
                 onExportCustomerLedgerCsv={handleExportCustomerLedgerCsv}
                 onInspectBill={(bill) => setInspectedBill(bill)}
               />
@@ -1388,55 +1408,59 @@ export default function App({ initialTab = 'dashboard' }: { initialTab?: ActiveT
 
       {/* Dedicated Multi-Page Print Root (renders unclipped A4 sheets when window.print() is triggered) */}
       {inspectedBill && (
-        <div className="print-only-root" aria-hidden="true">
-          <PrintableBillPages bill={inspectedBill} isPrintCopy={true} />
-        </div>
+        <PrintOnlyPortal>
+          <div className="print-only-root" aria-hidden="true">
+            <PrintableBillPages bill={inspectedBill} isPrintCopy={true} />
+          </div>
+        </PrintOnlyPortal>
       )}
 
       {inspectedOrder && !inspectedBill && (
-        <div className="print-only-root" aria-hidden="true">
-          <div className="print-invoice-sheet bg-white p-6 space-y-4 text-slate-900">
-            <div className="flex items-start justify-between pb-4 border-b-2 border-slate-800">
-              <div>
-                <h3 className="text-xl font-bold text-slate-900 font-display uppercase">
-                  {TAJ_HARVESTER_SHOP_INFO.name} — DEALER ORDER LIST
-                </h3>
-                <p className="text-xs font-semibold text-slate-700 mt-1">
-                  Address: {TAJ_HARVESTER_SHOP_INFO.address} · Ph: {TAJ_HARVESTER_SHOP_INFO.phone}
-                </p>
-                <p className="text-sm font-bold text-slate-900 mt-2">
-                  Dealer: {inspectedOrder.dealerName}
-                </p>
+        <PrintOnlyPortal>
+          <div className="print-only-root" aria-hidden="true">
+            <div className="print-invoice-sheet bg-white p-6 space-y-4 text-slate-900">
+              <div className="flex items-start justify-between pb-4 border-b-2 border-slate-800">
+                <div>
+                  <h3 className="text-xl font-bold text-slate-900 font-display uppercase">
+                    {TAJ_HARVESTER_SHOP_INFO.name} — DEALER ORDER LIST
+                  </h3>
+                  <p className="text-xs font-semibold text-slate-700 mt-1">
+                    Address: {TAJ_HARVESTER_SHOP_INFO.address} · Ph: {TAJ_HARVESTER_SHOP_INFO.phone}
+                  </p>
+                  <p className="text-sm font-bold text-slate-900 mt-2">
+                    Dealer: {inspectedOrder.dealerName}
+                  </p>
+                </div>
+                <div className="text-right font-mono text-xs">
+                  <div className="font-bold text-slate-900">{inspectedOrder.orderNumber}</div>
+                  <div>{formatDateShortDisplay(inspectedOrder.createdAt)}</div>
+                </div>
               </div>
-              <div className="text-right font-mono text-xs">
-                <div className="font-bold text-slate-900">{inspectedOrder.orderNumber}</div>
-                <div>{formatDateShortDisplay(inspectedOrder.createdAt)}</div>
-              </div>
-            </div>
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="border-y border-slate-300 bg-slate-50">
-                  <th className="py-2 px-2.5 font-semibold">#</th>
-                  <th className="py-2 px-2.5 font-semibold">Part Number</th>
-                  <th className="py-2 px-2.5 font-semibold">Description</th>
-                  <th className="py-2 px-2.5 font-semibold text-right">Count</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200">
-                {inspectedOrder.items.map((item, idx) => (
-                  <tr key={`${item.partId}-${idx}`}>
-                    <td className="py-2 px-2.5 font-mono">{idx + 1}</td>
-                    <td className="py-2 px-2.5 font-mono font-bold">{item.partNumber}</td>
-                    <td className="py-2 px-2.5">{item.nameModel}</td>
-                    <td className="py-2 px-2.5 text-right font-mono font-bold">
-                      {item.orderQty}
-                    </td>
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-y border-slate-300 bg-slate-50">
+                    <th className="py-2 px-2.5 font-semibold">#</th>
+                    <th className="py-2 px-2.5 font-semibold">Part Number</th>
+                    <th className="py-2 px-2.5 font-semibold">Description</th>
+                    <th className="py-2 px-2.5 font-semibold text-right">Count</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {inspectedOrder.items.map((item, idx) => (
+                    <tr key={`${item.partId}-${idx}`}>
+                      <td className="py-2 px-2.5 font-mono">{idx + 1}</td>
+                      <td className="py-2 px-2.5 font-mono font-bold">{item.partNumber}</td>
+                      <td className="py-2 px-2.5">{item.nameModel}</td>
+                      <td className="py-2 px-2.5 text-right font-mono font-bold">
+                        {item.orderQty}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
+        </PrintOnlyPortal>
       )}
 
       {/* On-Screen Modals */}

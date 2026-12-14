@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * TAJ HARVESTER — OWNER PASSWORD UPDATE & FORGOT PASSWORD API ROUTE
+ * Taj Enterprise — OWNER PASSWORD UPDATE & FORGOT PASSWORD API ROUTE
  * ============================================================================
  * Supports:
  * 1. Updating Owner password from the Staff & Auth settings page

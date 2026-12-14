@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * TAJ HARVESTER — CORE TYPESCRIPT DEFINITIONS
+ * Taj Enterprise — CORE TYPESCRIPT DEFINITIONS
  * ============================================================================
  * Defines data structures for:
  * - Role-based Authentication (Owner from .env + Owner-managed Staff accounts)
@@ -198,6 +198,7 @@ export interface AuditLogEntry {
     | 'BILL_CREATED'
     | 'BILL_DELETED'
     | 'DUE_PAYMENT_RECEIVED'
+    | 'DUE_PAYMENT_DELETED'
     | 'PART_ADDED'
     | 'PART_UPDATED'
     | 'PART_ARCHIVED'

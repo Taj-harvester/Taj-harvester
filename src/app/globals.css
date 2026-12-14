@@ -82,8 +82,10 @@
     print-color-adjust: exact !important;
   }
 
-  body > div > header,
-  body > div > div.no-print,
+  body > :not(.print-only-root) {
+    display: none !important;
+  }
+
   .no-print,
   [role="dialog"],
   [data-testid="universal-top-right-loader"] {
@@ -93,10 +95,37 @@
   .print-only-root {
     display: block !important;
     position: static !important;
-    left: auto !important;
     width: 100% !important;
     visibility: visible !important;
     background: #ffffff !important;
+  }
+
+  .print-only-root,
+  .print-only-root * {
+    visibility: visible !important;
+  }
+
+  .print-due-datasheet {
+    width: 190mm !important;
+    margin: 0 auto !important;
+    padding: 5mm !important;
+    border: 1px solid #0f172a !important;
+    background: #ffffff !important;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+
+  .print-due-datasheet thead {
+    display: table-header-group;
+  }
+
+  .print-due-datasheet tfoot {
+    display: table-row-group;
+  }
+
+  .print-due-datasheet tr {
+    page-break-inside: avoid;
+    break-inside: avoid;
   }
 
   .print-invoice-sheet {

@@ -16,7 +16,7 @@ export default function DedicatedPrintPage() {
       const raw = window.localStorage.getItem(PRINT_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as { title?: string; html?: string };
-        const resolvedTitle = parsed.title || urlTitle || 'Taj Harvester — Invoice';
+        const resolvedTitle = parsed.title || urlTitle || 'Taj Enterprise — Invoice';
         setDocTitle(resolvedTitle);
         document.title = resolvedTitle;
         if (parsed.html) {

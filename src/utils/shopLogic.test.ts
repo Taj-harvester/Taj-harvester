@@ -33,6 +33,7 @@ import {
   normalizePartNumberForDupCheck,
   updateCustomerDueDetails,
   deleteCustomerDueRecord,
+  deleteDuePayment,
   parseXlsxBufferToCsv,
   recordDuePayment,
   deleteBillTransaction,
@@ -45,7 +46,7 @@ import * as XLSX from 'xlsx';
 test('formatDateTimeDisplay and formatDateShortDisplay produce deterministic IST output across SSR and client', () => {
   assert.equal(formatDateTimeDisplay('2026-10-18T06:00:00.000Z'), '18 Oct 2026, 11:30 AM');
   assert.equal(formatDateShortDisplay('2026-10-18T06:00:00.000Z'), '18 Oct 2026');
-  assert.equal(TAJ_HARVESTER_SHOP_INFO.name, 'TAJ HARVESTER');
+  assert.equal(TAJ_HARVESTER_SHOP_INFO.name, 'Taj Enterprise');
   assert.equal(TAJ_HARVESTER_SHOP_INFO.address, 'Jayer, Pandua, Hooghly');
   assert.equal(TAJ_HARVESTER_SHOP_INFO.phone, '7872339053 / 8337803644');
 });
@@ -280,6 +281,79 @@ test('recordDuePayment and deleteBillTransaction maintain transaction and due ba
   assert.equal(afterDelete.dues.some((due) => due.id === activeDue.id), false);
 });
 
+test('deleteDuePayment removes a manually recorded receipt and restores the linked bill and due balances', () => {
+  const state = generateInitialShopState();
+  const due = state.dues[0];
+  const { nextState } = recordDuePayment(
+    state,
+    due.id,
+    500,
+    'CASH',
+    'Accidental entry',
+    'tajharvester000',
+    '2026-10-19T10:00:00.000Z'
+  );
+  const paymentId = nextState.dues[0].payments[0].id;
+  const result = deleteDuePayment(
+    nextState,
+    due.id,
+    paymentId,
+    'tajharvester000',
+    '2026-10-19T10:05:00.000Z'
+  );
+  const restoredDue = result.nextState.dues.find((entry) => entry.id === due.id)!;
+
+  assert.equal(restoredDue.totalPaid, due.totalPaid);
+  assert.equal(restoredDue.balanceDue, due.balanceDue);
+  assert.equal(restoredDue.payments.some((payment) => payment.id === paymentId), false);
+  for (const originalBill of state.bills.filter((bill) => due.billIds.includes(bill.id))) {
+    const restoredBill = result.nextState.bills.find((bill) => bill.id === originalBill.id)!;
+    assert.equal(restoredBill.paidAmount, originalBill.paidAmount);
+    assert.equal(restoredBill.dueAmount, originalBill.dueAmount);
+  }
+});
+
+test('deleteDuePayment preserves later receipts when removing an earlier manual payment', () => {
+  const state = generateInitialShopState();
+  const due = state.dues[0];
+  const firstPayment = recordDuePayment(
+    state,
+    due.id,
+    500,
+    'CASH',
+    'First entry',
+    'tajharvester000',
+    '2026-10-19T10:00:00.000Z'
+  );
+  const laterPayment = recordDuePayment(
+    firstPayment.nextState,
+    due.id,
+    200,
+    'UPI',
+    'Later entry',
+    'tajharvester000',
+    '2026-10-20T10:00:00.000Z'
+  );
+  assert.notEqual(
+    firstPayment.updatedDue.payments[0].id,
+    laterPayment.updatedDue.payments[0].id
+  );
+  const result = deleteDuePayment(
+    laterPayment.nextState,
+    due.id,
+    firstPayment.updatedDue.payments[0].id,
+    'tajharvester000',
+    '2026-10-21T10:00:00.000Z'
+  );
+  const restoredDue = result.nextState.dues.find((entry) => entry.id === due.id)!;
+
+  assert.equal(restoredDue.totalPaid, due.totalPaid + 200);
+  assert.equal(restoredDue.balanceDue, due.balanceDue - 200);
+  assert.equal(restoredDue.payments.length, due.payments.length + 1);
+  assert.equal(restoredDue.payments.some((payment) => payment.note === 'First entry'), false);
+  assert.equal(restoredDue.payments.some((payment) => payment.note === 'Later entry'), true);
+});
+
 test('generateCsvBackup exports 4 separate CSVs (kubota, yanmar, gm, local) with 5 columns and importPartsFromCsv restores', () => {
   const state = generateInitialShopState();
 
@@ -479,9 +553,9 @@ test('generateXlsxBufferFromCsv, generateAllDuesXlsxBuffer, and parseXlsxBufferT
 });
 
 test('extractShopPartsFromAoA, inspectXlsxWorkbook, and importPartsFromCsv handle all 4 real shop Excel formats (-- for missing description, Count = 0, decimal rates, ignored extra columns)', () => {
-  // 1. TAJ HARVESTER sheet (merged empty columns D-E & G-J, decimal prices 115.5, 21.72, 683.86)
+  // 1. Taj Enterprise sheet (merged empty columns D-E & G-J, decimal prices 115.5, 21.72, 683.86)
   const tajHarvesterAoA = [
-    ['TAJ HARVESTER', '', '', '', '', '', '', '', '', '', ''],
+    ['Taj Enterprise', '', '', '', '', '', '', '', '', '', ''],
     ['', '', '', '', '', '', '', '', '', '', ''],
     ['SL NO', 'PART NO', 'DESCRIPTION', '', '', 'SELLING RATE', '', '', '', '', 'POSITION'],
     [1, '1E6680-73040', 'STOPPER CHAFF DISCHARGE', '', '', 115.5, '', '', '', '', 'A1'],

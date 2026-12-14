@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * TAJ HARVESTER — CUSTOMERS & TRANSACTION HISTORY VIEW (src/components/CustomersView.tsx)
+ * Taj Enterprise — CUSTOMERS & TRANSACTION HISTORY VIEW (src/components/CustomersView.tsx)
  * ============================================================================
  * Dedicated Customer Profile, Edit (Name, Phone Number, Address), Duplicate Finder,
  * and Full-Page Side-by-Side Transaction Ledger & Payment History.
@@ -54,6 +54,7 @@ interface CustomersViewProps {
     paymentMode: PaymentMode,
     note: string
   ) => Promise<void>;
+  onDeletePayment: (dueId: string, paymentId: string) => Promise<void>;
   onExportCustomerLedgerCsv: (due: PendingDue) => void;
   onInspectBill?: (bill: Bill) => void;
 }
@@ -67,6 +68,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
   onUpdateCustomer,
   onDeleteCustomer,
   onRecordPayment,
+  onDeletePayment,
   onExportCustomerLedgerCsv,
   onInspectBill,
 }) => {
@@ -88,6 +90,14 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentMode, setPaymentMode] = useState<PaymentMode>('CASH');
   const [paymentNote, setPaymentNote] = useState('');
+  const [isSavingPayment, setIsSavingPayment] = useState(false);
+  const [deletingPayment, setDeletingPayment] = useState<{
+    dueId: string;
+    paymentId: string;
+    customerName: string;
+    amount: number;
+  } | null>(null);
+  const [isDeletingPayment, setIsDeletingPayment] = useState(false);
 
   // Delete confirmation state
   const [deletingCustomer, setDeletingCustomer] = useState<PendingDue | null>(null);
@@ -215,6 +225,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
       setErrorMsg('Enter a valid positive payment amount.');
       return;
     }
+    setIsSavingPayment(true);
     try {
       await onRecordPayment(paymentTargetDue.id, numAmt, paymentMode, paymentNote);
       setSuccessMsg(
@@ -223,6 +234,25 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
       setPaymentTargetDue(null);
     } catch (err) {
       setErrorMsg((err as Error).message);
+    } finally {
+      setIsSavingPayment(false);
+    }
+  };
+
+  const handleConfirmDeletePayment = async () => {
+    if (!deletingPayment) return;
+    setErrorMsg('');
+    setIsDeletingPayment(true);
+    try {
+      await onDeletePayment(deletingPayment.dueId, deletingPayment.paymentId);
+      setSuccessMsg(
+        `Deleted the ₹${deletingPayment.amount.toLocaleString('en-IN')} payment for ${deletingPayment.customerName}.`
+      );
+      setDeletingPayment(null);
+    } catch (err) {
+      setErrorMsg((err as Error).message);
+    } finally {
+      setIsDeletingPayment(false);
     }
   };
 
@@ -632,10 +662,32 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                         </div>
                       )}
                     </div>
-                    <div className="text-right text-[11px] text-slate-500 font-mono">
-                      { /^\d{2}\.\d{2}\.\d{4}$/.test(pay.recordedAt)
-                        ? pay.recordedAt
-                        : formatDateShortDisplay(pay.recordedAt)}
+                    <div className="flex items-center gap-2">
+                      <div className="text-right text-[11px] text-slate-500 font-mono">
+                        { /^\d{2}\.\d{2}\.\d{4}$/.test(pay.recordedAt)
+                          ? pay.recordedAt
+                          : formatDateShortDisplay(pay.recordedAt)}
+                      </div>
+                      {!pay.billId && pay.id.startsWith('pay-') && (
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          aria-label={`Delete ₹${pay.amount.toLocaleString('en-IN')} payment`}
+                          title="Delete this manually recorded payment"
+                          onClick={() => {
+                            setErrorMsg('');
+                            setDeletingPayment({
+                              dueId: selectedCustomer.id,
+                              paymentId: pay.id,
+                              customerName: selectedCustomer.customerName,
+                              amount: pay.amount,
+                            });
+                          }}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Delete
+                        </Button>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -950,7 +1002,9 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
       {/* Record Payment Modal */}
       <Dialog
         open={Boolean(paymentTargetDue)}
-        onClose={() => setPaymentTargetDue(null)}
+        onClose={() => {
+          if (!isSavingPayment) setPaymentTargetDue(null);
+        }}
         title={
           paymentTargetDue
             ? `Record Payment · ${paymentTargetDue.customerName}`
@@ -1033,9 +1087,9 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
               >
                 Cancel
               </Button>
-              <Button type="submit" variant="amber">
+              <Button type="submit" variant="amber" disabled={isSavingPayment}>
                 <IndianRupee className="w-4 h-4" />
-                Save Payment
+                {isSavingPayment ? 'Saving Payment...' : 'Save Payment'}
               </Button>
             </div>
           </form>
@@ -1064,6 +1118,49 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
               <Button variant="danger" onClick={handleConfirmDelete}>
                 <Trash2 className="w-4 h-4" />
                 Confirm Delete
+              </Button>
+            </div>
+          </div>
+        )}
+      </Dialog>
+
+      <Dialog
+        open={Boolean(deletingPayment)}
+        onClose={() => {
+          if (!isDeletingPayment) setDeletingPayment(null);
+        }}
+        title="Delete Payment Record"
+      >
+        {deletingPayment && (
+          <div className="space-y-4 text-sm text-slate-700">
+            {errorMsg && (
+              <div role="alert" className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs font-medium text-red-700">
+                {errorMsg}
+              </div>
+            )}
+            <p>
+              Delete the recorded payment of{' '}
+              <strong className="text-slate-900">
+                ₹{deletingPayment.amount.toLocaleString('en-IN')}
+              </strong>{' '}
+              for <strong className="text-slate-900">{deletingPayment.customerName}</strong>?
+              The customer balance and linked bills will be adjusted.
+            </p>
+            <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-3">
+              <Button
+                variant="outline"
+                disabled={isDeletingPayment}
+                onClick={() => setDeletingPayment(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="danger"
+                disabled={isDeletingPayment}
+                onClick={handleConfirmDeletePayment}
+              >
+                <Trash2 className="w-4 h-4" />
+                {isDeletingPayment ? 'Deleting...' : 'Delete Payment'}
               </Button>
             </div>
           </div>
